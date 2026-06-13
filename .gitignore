@@ -67,3 +67,6 @@ work_dirs
 outputs/
 span.log
 lmms-eval/logs
+claude
+data
+logs

@@ -19,7 +19,19 @@ MODEL_MAX_LENGTH="${10}"
 VT_VARIANT="${VT_VERSION#*/}"
 LLM_VARIANT="${LLM_VERSION#*/}"
 
-deepspeed --master_port 29501 tinyllava/train/train.py \
+# pick a free master port to avoid EADDRINUSE on shared nodes
+MASTER_PORT="${MASTER_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')}"
+echo "[finetune] using master_port $MASTER_PORT"
+
+# overridable via env (default keeps original behavior); lets a finetune reuse an
+# existing pretrain while writing to a distinct output dir (e.g. new finetune data)
+OUTPUT_DIR="${OUTPUT_DIR:-work_dirs/llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-cc15m-pt-finetune-llava_v1_5_mix665k}"
+PRETRAINED_MODEL_PATH="${PRETRAINED_MODEL_PATH:-./work_dirs/llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-pretrain-cc15m}"
+RUN_NAME="${RUN_NAME:-tiny-llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-finetune}"
+echo "[finetune] output_dir   : $OUTPUT_DIR"
+echo "[finetune] pretrained   : $PRETRAINED_MODEL_PATH"
+
+deepspeed --master_port $MASTER_PORT tinyllava/train/train.py \
     --deepspeed ./scripts/zero3.json \
     --data_path  $DATA_PATH \
     --image_folder $IMAGE_PATH \
@@ -40,7 +52,7 @@ deepspeed --master_port 29501 tinyllava/train/train.py \
     --tune_vision_tower_from_layer 0 \
     --tune_type_connector full \
     --group_by_modality_length False \
-    --output_dir work_dirs/llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-cc15m-pt-finetune-llava_v1_5_mix665k \
+    --output_dir $OUTPUT_DIR \
     --num_train_epochs 1 \
     --per_device_train_batch_size 8 \
     --per_device_eval_batch_size 4 \
@@ -60,5 +72,5 @@ deepspeed --master_port 29501 tinyllava/train/train.py \
     --lazy_preprocess True \
     --report_to tensorboard \
     --tokenizer_use_fast False \
-    --run_name tiny-llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-finetune \
-    --pretrained_model_path ./work_dirs/llava-${LLM_VARIANT}-${VT_VARIANT}-${VERSION}-pretrain
+    --run_name $RUN_NAME \
+    --pretrained_model_path $PRETRAINED_MODEL_PATH

@@ -24,7 +24,11 @@ if [ -f "work_dirs/s3.json" ]; then
     S3_CONFIG_ARG="--s3_config work_dirs/s3.json"
 fi
 
-deepspeed --master_port 35801 tinyllava/train/train.py \
+# pick a free master port to avoid EADDRINUSE on shared nodes
+MASTER_PORT="${MASTER_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')}"
+echo "[pretrain] using master_port $MASTER_PORT"
+
+deepspeed --master_port $MASTER_PORT tinyllava/train/train.py \
     --deepspeed ./scripts/zero3.json \
     --data_path  $DATA_PATH\
     --image_folder $IMAGE_PATH \
